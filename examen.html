@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Examen - {{ alumno }}</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            margin: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+        }
+        .info-bar {
+            position: sticky;
+            top: 0;
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-bottom: 1px solid #ddd;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+        }
+        #timer { 
+            font-weight: bold; 
+            margin-bottom: 15px; 
+        }
+        .pregunta-container {
+            margin-bottom: 25px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 5px;
+            position: relative;
+        }
+        .respuesta-status {
+            position: absolute;
+            right: 10px;
+            top: 10px;
+            font-size: 12px;
+            color: #666;
+        }
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            margin-top: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        input[type="text"]:focus {
+            border-color: #4CAF50;
+            outline: none;
+            box-shadow: 0 0 5px rgba(76, 175, 80, 0.3);
+        }
+        button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin-top: 20px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #chatbot { 
+            position: fixed; 
+            bottom: 10px; 
+            right: 10px; 
+            background: #f1f1f1; 
+            padding: 10px; 
+            border-radius: 8px; 
+            width: 250px; 
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            z-index: 1000;
+        }
+        #chatbot-header {
+            background-color: #4CAF50;
+            color: white;
+            padding: 8px;
+            border-top-left-radius: 8px;
+            border-top-right-radius: 8px;
+            margin: -10px -10px 10px -10px;
+            font-weight: bold;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        #chatlog {
+            height: 150px;
+            overflow-y: auto;
+            margin-bottom: 10px;
+            padding: 5px;
+            background: white;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        #chatlog p {
+            margin: 5px 0;
+            padding: 5px;
+            border-radius: 4px;
+        }
+        #chatlog .warning-message {
+            background-color: #fff3cd;
+            border-left: 3px solid #ffc107;
+        }
+        #chatlog .info-message {
+            background-color: #e1ffc7;
+        }
+        #chatlog .error-message {
+            background-color: #f8d7da;
+            border-left: 3px solid #dc3545;
+        }
+        .user-input {
+            user-select: text;
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+        }
+        .alerta-banner {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 5px solid #dc3545;
+            display: none;
+        }
+        .warning-banner {
+            background-color: #fff3cd;
+            color: #856404;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            border-left: 5px solid #ffc107;
+            display: none;
+        }
+        .contador-sospechas {
+            background-color: #dc3545;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 6px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .notificacion {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background-color: rgba(220, 53, 69, 0.9);
+            color: white;
+            padding: 10px 15px;
+            border-radius: 4px;
+            z-index: 2000;
+            display: none;
+            animation: fadeInOut 5s forwards;
+        }
+        @keyframes fadeInOut {
+            0% { opacity: 0; }
+            10% { opacity: 1; }
+            90% { opacity: 1; }
+            100% { opacity: 0; }
+        }
+        .tooltip {
+            position: relative;
+            display: inline-block;
+            cursor: pointer;
+        }
+        .tooltip .tooltiptext {
+            visibility: hidden;
+            width: 200px;
+            background-color: #555;
+            color: #fff;
+            text-align: center;
+            border-radius: 6px;
+            padding: 5px;
+            position: absolute;
+            z-index: 1;
+            bottom: 125%;
+            left: 50%;
+            margin-left: -100px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        .tooltip:hover .tooltiptext {
+            visibility: visible;
+            opacity: 1;
+        }
+        .network-status {
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .online {
+            background-color: #28a745;
+            color: white;
+        }
+        .offline {
+            background-color: #dc3545;
+            color: white;
+        }
+        @media (max-width: 600px) {
+            #chatbot {
+                width: calc(100% - 40px);
+                left: 10px;
+            }
+            .info-bar {
+                flex-direction: column;
+            }
+            .info-stats {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 10px;
+            }
+        }
+    </style>
+</head>
+<body oncontextmenu="return false">
+    <div class="alerta-banner" id="alertaBanner">
+        ⚠️ <span id="alertaTexto">Se ha detectado un comportamiento sospechoso.</span>
+    </div>
+    
+    <div class="warning-banner" id="warningBanner">
+        ℹ️ <span id="warningTexto">Recuerda completar todas las preguntas.</span>
+    </div>
+    
+    <div class="notificacion" id="notificacion">
+        <span id="notificacionTexto">Mensaje de notificación</span>
+    </div>
+    
+    <div class="info-bar">
+        <h1>Examen para {{ alumno }}</h1>
+        <div class="info-stats">
+            <div id="timer">Tiempo: 0 s</div>
+            <div>
+                Eventos: <span id="contadorEventos">0</span>
+                <span class="network-status online" id="networkStatus">Online</span>
+            </div>
+        </div>
+    </div>
+    
+    <form id="examForm" method="post" action="/submit">
+        <input type="hidden" name="alumno" value="{{ alumno }}" id="alumnoId">
+        <input type="hidden" name="tiempo" id="tiempoInput" value="0" />
+        
+        {% for pregunta in preguntas %}
+            <div class="pregunta-container">
+                <label><strong>{{ loop.index }}. {{ pregunta.texto }}</strong></label>
+                <div class="respuesta-status" id="status-q{{ pregunta.id }}">Sin respuesta</div>
+                <input type="text" name="q{{ pregunta.id }}" id="q{{ pregunta.id }}" data-pregunta-id="{{ pregunta.id }}" autocomplete="off" required class="user-input respuesta-input" />
+            </div>
+        {% endfor %}
+        
+        <button type="submit">Enviar examen</button>
+    </form>
+    
+    <div id="chatbot">
+        <div id="chatbot-header">
+            Chatbot Vigilante
+            <span class="contador-sospechas" id="contadorSospechasIcon">0</span>
+        </div>
+        <div id="chatlog"></div>
+    </div>
+
+<script>
+// Variables globales
+let tiempo = 0;
+let sospechoso = false;
+let contadorSospechas = 0;
+let ultimoEnvioRespuesta = {};
+let cambioDeFocoCounter = {};
+let ultimoEstadoRed = navigator.onLine;
+let ultimoEnvioFallido = false;
+let aperturasDelTeclado = 0;
+let cambiosSinEscribir = 0;
+const alumno = document.getElementById('alumnoId').value;
+
+// Inicializar contadores de foco para cada campo
+document.querySelectorAll('.respuesta-input').forEach(input => {
+    cambioDeFocoCounter[input.id] = 0;
+});
+
+// Función para mostrar notificaciones
+function mostrarNotificacion(mensaje, duracion = 5000) {
+    const notificacion = document.getElementById('notificacion');
+    document.getElementById('notificacionTexto').textContent = mensaje;
+    notificacion.style.display = 'block';
+    
+    setTimeout(() => {
+        notificacion.style.display = 'none';
+    }, duracion);
+}
+
+// Función para mostrar alertas
+function mostrarAlerta(mensaje, tipo = 'alerta') {
+    const elementId = tipo === 'alerta' ? 'alertaBanner' : 'warningBanner';
+    const textId = tipo === 'alerta' ? 'alertaTexto' : 'warningTexto';
+    
+    document.getElementById(textId).textContent = mensaje;
+    document.getElementById(elementId).style.display = 'block';
+    
+    setTimeout(() => {
+        document.getElementById(elementId).style.display = 'none';
+    }, 8000);
+}
+
+// Función para actualizar el contador de eventos sospechosos
+function actualizarContadorSospechas() {
+    document.getElementById('contadorEventos').textContent = contadorSospechas;
+    document.getElementById('contadorSospechasIcon').textContent = contadorSospechas;
+}
+
+// Función para guardar respuesta en tiempo real
+async function guardarRespuestaTiempoReal(preguntaId, respuesta) {
+    // No enviar si la respuesta no ha cambiado desde el último envío
+    if (ultimoEnvioRespuesta[preguntaId] === respuesta) return;
+    
+    // Actualizar estado visual
+    const statusEl = document.getElementById(`status-q${preguntaId}`);
+    statusEl.textContent = "Guardando...";
+    
+    try {
+        // Registrar la respuesta como un evento
+        const resultado = await fetch('/evento', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+                alumno: alumno,
+                evento: `Respuesta en tiempo real - Pregunta ${preguntaId}: ${respuesta}`,
+                timestamp: new Date().toISOString()
+            })
+        });
+        
+        if (resultado.ok) {
+            statusEl.textContent = "Guardado ✓";
+            ultimoEnvioRespuesta[preguntaId] = respuesta;
+            ultimoEnvioFallido = false;
+        } else {
+            throw new Error("Error al guardar");
+        }
+    } catch (error) {
+        statusEl.textContent = "Error al guardar ⚠️";
+        ultimoEnvioFallido = true;
+        console.error("Error al enviar respuesta:", error);
+        mostrarNotificacion("Problema de conexión al guardar respuesta. Revise su conexión a internet.");
+    }
+}
+
+// Función para enviar evento sospechoso al backend con reintento
+async function alertaSospechosa(mensaje, nivel = 'warning') {
+    sospechoso = true;
+    contadorSospechas++;
+    actualizarContadorSospechas();
+
+    // Añadir mensaje al chatbot con clase según nivel
+    const chatlog = document.getElementById('chatlog');
+    const p = document.createElement('p');
+    p.textContent = `⚠️ ${mensaje}`;
+    p.className = `${nivel}-message`;
+    chatlog.appendChild(p);
+    chatlog.scrollTop = chatlog.scrollHeight;
+    
+    if (nivel === 'error') {
+        mostrarAlerta(mensaje, 'alerta');
+    } else if (nivel === 'warning') {
+        mostrarAlerta(mensaje, 'warning');
+    }
+    
+    // Intentar enviar al servidor
+    const intentarEnvio = async (reintentos = 3) => {
+        try {
+            const respuesta = await fetch('/evento', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    alumno: alumno,
+                    evento: mensaje,
+                    timestamp: new Date().toISOString()
+                })
+            });
+            
+            if (!respuesta.ok) throw new Error("Error en la respuesta del servidor");
+            ultimoEnvioFallido = false;
+            
+        } catch (error) {
+            console.error("Error al enviar evento:", error);
+            ultimoEnvioFallido = true;
+            
+            if (reintentos > 0) {
+                // Reintento con backoff exponencial
+                setTimeout(() => intentarEnvio(reintentos - 1), 1000 * (4 - reintentos));
+            } else {
+                mostrarNotificacion("No se pudo enviar un evento al servidor. Compruebe su conexión.");
+            }
+        }
+    };
+    
+    await intentarEnvio();
+}
+
+// Chatbot: agregar mensaje informativo
+function agregarChatbot(mensaje) {
+    const chatlog = document.getElementById('chatlog');
+    const p = document.createElement('p');
+    p.textContent = mensaje;
+    p.className = 'info-message';
+    chatlog.appendChild(p);
+    chatlog.scrollTop = chatlog.scrollHeight;
+}
+
+// Temporizador
+const timerElem = document.getElementById('timer');
+const tiempoInput = document.getElementById('tiempoInput');
+setInterval(() => {
+    tiempo++;
+    timerElem.textContent = `Tiempo: ${tiempo} s`;
+    tiempoInput.value = tiempo;
+    
+    // Mensajes basados en tiempo
+    if (tiempo === 5) {
+        agregarChatbot("Bienvenido al examen. Recuerda contestar todas las preguntas.");
+    } else if (tiempo < 30 && tiempo === 15) {
+        agregarChatbot("Estás completando el examen muy rápido. Tómate tu tiempo para pensar bien las respuestas.");
+        mostrarAlerta("Estás avanzando muy rápido. Tómate tu tiempo para reflexionar.", "warning");
+    } else if (tiempo % 60 === 0) {
+        agregarChatbot(`Has estado en el examen por ${tiempo / 60} minuto(s). Continúa con tu trabajo.`);
+    }
+    
+    // Comprobar conexión de red periódicamente
+    if (tiempo % 10 === 0) {
+        comprobarConexion();
+    }
+}, 1000);
+
+// Monitorear cambios en tiempo real en campos de respuesta
+document.querySelectorAll('.respuesta-input').forEach(input => {
+    // Debounce para no enviar cada pulsación
+    let typingTimer;
+    
+    input.addEventListener('input', () => {
+        const preguntaId = input.dataset.preguntaId;
+        const status = document.getElementById(`status-q${preguntaId}`);
+        status.textContent = "Escribiendo...";
+        
+        clearTimeout(typingTimer);
+        typingTimer = setTimeout(() => {
+            guardarRespuestaTiempoReal(preguntaId, input.value);
+        }, 1000); // Esperar 1 segundo después de que el usuario deje de escribir
+    });
+    
+    // Registrar inicio de edición
+    input.addEventListener('focus', () => {
+        const preguntaId = input.dataset.preguntaId;
+        cambioDeFocoCounter[input.id]++;
+        
+        // Si hay muchos cambios de foco, es sospechoso
+        if (cambioDeFocoCounter[input.id] > 5) {
+            alertaSospechosa(`Cambios frecuentes de foco en pregunta ${preguntaId}`, 'warning');
+            cambioDeFocoCounter[input.id] = 0; // Reiniciar contador después de alertar
+        }
+    });
+});
+
+// Bloqueo copiar/pegar y clic derecho
+document.addEventListener('copy', e => {
+    e.preventDefault();
+    alertaSospechosa('Intento de copiar detectado', 'error');
+});
+
+document.addEventListener('paste', e => {
+    if (!e.target.classList.contains('user-input')) {
+        e.preventDefault();
+        alertaSospechosa('Intento de pegar detectado', 'error');
+    }
+});
+
+document.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    alertaSospechosa('Intento de usar menú contextual', 'warning');
+});
+
+// Detectar cambio de pestaña o app
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+        alertaSospechosa('Cambio de pestaña o minimizó la app', 'error');
+        mostrarAlerta('¡Has salido de la página del examen! Esto queda registrado.', 'alerta');
+    } else {
+        agregarChatbot('Has vuelto al examen');
+    }
+});
+
+// Monitorear inactividad
+let inactivityTimer;
+const resetInactivityTimer = () => {
+    clearTimeout(inactivityTimer);
+    inactivityTimer = setTimeout(() => {
+        agregarChatbot("Parece que llevas un tiempo sin actividad. ¿Necesitas ayuda?");
+        mostrarAlerta("Se ha detectado inactividad prolongada. ¿Todo bien?", "warning");
+    }, 60000); // 1 minuto de inactividad
+};
+
+document.addEventListener("mousemove", resetInactivityTimer);
+document.addEventListener("keypress", resetInactivityTimer);
+resetInactivityTimer();
+
+// Función para comprobar la conexión
+function comprobarConexion() {
+    const estaConectado = navigator.onLine;
+    const networkStatusElement = document.getElementById('networkStatus');
+    
+    // Cambio de estado
+    if (estaConectado !== ultimoEstadoRed) {
+        networkStatusElement.textContent = estaConectado ? "Online" : "Offline";
+        networkStatusElement.className = `network-status ${estaConectado ? 'online' : 'offline'}`;
+        
+        if (!estaConectado) {
+            mostrarNotificacion("Se ha perdido la conexión a internet. Algunas funciones podrían no estar disponibles.");
+            alertaSospechosa("Pérdida de conexión a internet detectada", "error");
+        } else if (ultimoEstadoRed === false) {
+            // La conexión se recuperó después de estar offline
+            mostrarNotificacion("Conexión a internet restaurada.");
+            agregarChatbot("✅ Conexión a internet restaurada.");
+        }
+    }
+    
+    ultimoEstadoRed = estaConectado;
+}
+
+// Escuchar eventos de conexión
+window.addEventListener('online', comprobarConexion);
+window.addEventListener('offline', comprobarConexion);
+
+// Acceso a cámara y micrófono para proctoring básico
+async function iniciarProctoring() {
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+        agregarChatbot('✅ Cámara y micrófono activados para supervisión');
+    } catch (error) {
+        agregarChatbot('❌ No se pudo activar cámara/micrófono. Supervisión limitada.');
+        alertaSospechosa('No se permitió acceso a cámara/micrófono', 'error');
+    }
+}
+
+// Detectar si el dispositivo es móvil
+const esDispositivoMovil = () => {
+    return /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+};
+
+// Si es móvil, detectar el comportamiento del teclado virtual
+if (esDispositivoMovil()) {
+    const originalHeight = window.innerHeight;
+    
+    window.addEventListener('resize', () => {
+        // Si la altura disminuye significativamente, asumimos que se abrió el teclado
+        if (window.innerHeight < originalHeight * 0.8) {
+            aperturasDelTeclado++;
+            
+            // Si hay muchas aperturas del teclado sin escritura sustancial
+            if (aperturasDelTeclado > 3 && cambiosSinEscribir < aperturasDelTeclado / 2) {
+                cambiosSinEscribir++;
+                if (cambiosSinEscribir >= 3) {
+                    alertaSospechosa('Aperturas frecuentes del teclado sin escribir', 'warning');
+                    cambiosSinEscribir = 0;
+                }
+            }
+        }
+    });
+    
+    // Resetear el contador de cambios sin escribir cuando hay escritura significativa
+    document.querySelectorAll('.respuesta-input').forEach(input => {
+        input.addEventListener('input', (e) => {
+            if (e.target.value.length > cambiosSinEscribir * 5) {
+                cambiosSinEscribir = 0;
+            }
+        });
+    });
+}
+
+// Detectar envío rápido
+document.getElementById('examForm').addEventListener('submit', e => {
+    if (tiempo < 10) {
+        e.preventDefault();
+        alertaSospechosa('Intento de envío demasiado rápido', 'error');
+        mostrarAlerta('El envío es demasiado rápido. Revisa tus respuestas antes de enviar.', 'alerta');
+    }
+    
+    // Verificar que todas las respuestas tengan contenido
+    let camposVacios = false;
+    document.querySelectorAll('.respuesta-input').forEach(input => {
+        if (!input.value.trim()) {
+            camposVacios = true;
+            input.style.borderColor = '#dc3545';
+        }
+    });
+    
+    if (camposVacios) {
+        e.preventDefault();
+        mostrarAlerta('Debes completar todas las preguntas antes de enviar el examen.', 'alerta');
+    }
+});
+
+// Iniciar proctoring al cargar
+window.addEventListener('load', () => {
+    iniciarProctoring();
+    comprobarConexion();
+});
+</script>
+</body>
+</html>
