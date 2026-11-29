@@ -9,6 +9,8 @@ const MESSAGES: Record<string, string> = {
   PREGUNTA_INVALIDA: 'Pregunta no válida.',
   SIN_PREGUNTAS: 'El examen necesita al menos una pregunta.',
   DEMASIADAS_PREGUNTAS: 'Máximo 200 preguntas por examen.',
+  DEMASIADOS_INTENTOS: 'Escribiste demasiados códigos incorrectos. Espera 15 minutos y vuelve a intentar.',
+  DEMASIADOS_EXAMENES: 'Llegaste al máximo de 500 exámenes. Borra algunos que ya no uses.',
   EXAMEN_CON_ALUMNOS:
     'Ya entraron alumnos a este examen, así que no se puede editar. Usa "Duplicar" para hacer una copia y editar esa.',
 };

@@ -27,6 +27,8 @@ export default function StudentJoin() {
         p_name: name.trim(),
       });
       if (rpcError) throw rpcError;
+      const err = (data as { error?: string } | null)?.error;
+      if (err) throw new Error(err);
       examSession.set(data as JoinResult);
       router.replace('/alumno/examen');
     } catch (e) {

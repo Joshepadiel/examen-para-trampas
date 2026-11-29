@@ -84,6 +84,16 @@ create table if not exists public.events (
 );
 create index if not exists events_attempt_idx on public.events (attempt_id, created_at);
 
+-- Intentos con código incorrecto (para frenar a quien adivina códigos al azar).
+create table if not exists public.join_failures (
+  id         bigint generated always as identity primary key,
+  user_id    uuid not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists join_failures_user_idx on public.join_failures (user_id, created_at);
+alter table public.join_failures enable row level security;
+revoke all on public.join_failures from anon, authenticated;
+
 -- ---------------------------------------------------------------------
 --  Seguridad por filas (RLS)
 --  Las escrituras de los alumnos pasan SOLO por las funciones de abajo.
@@ -96,12 +106,12 @@ alter table public.answers   enable row level security;
 alter table public.events    enable row level security;
 
 create or replace function public.is_exam_owner(p_exam uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (select 1 from exams where id = p_exam and teacher_id = auth.uid());
 $$;
 
 create or replace function public.is_attempt_owner_teacher(p_attempt uuid)
-returns boolean language sql stable security definer set search_path = public as $$
+returns boolean language sql stable security definer set search_path = public, pg_temp as $$
   select exists (
     select 1 from attempts a join exams e on e.id = a.exam_id
     where a.id = p_attempt and e.teacher_id = auth.uid()
@@ -155,20 +165,24 @@ grant delete on public.exams, public.attempts to authenticated;
 -- ---------------------------------------------------------------------
 
 create or replace function public.norm_text(t text)
-returns text language sql immutable as $$
+returns text language sql immutable set search_path = public, pg_temp as $$
   select lower(regexp_replace(btrim(coalesce(t, '')), '\s+', ' ', 'g'));
 $$;
 
 create or replace function public.gen_exam_code()
-returns text language plpgsql volatile set search_path = public as $$
+returns text language plpgsql volatile set search_path = public, pg_temp as $$
 declare
   alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- sin 0/O ni 1/I
   c text;
+  b bytea;
 begin
   loop
+    -- gen_random_uuid() usa el generador aleatorio seguro del sistema;
+    -- sus primeros 6 bytes son totalmente aleatorios (256 % 32 = 0: sin sesgo).
+    b := uuid_send(gen_random_uuid());
     c := '';
-    for i in 1..6 loop
-      c := c || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    for i in 0..5 loop
+      c := c || substr(alphabet, 1 + (get_byte(b, i) % 32), 1);
     end loop;
     exit when not exists (select 1 from exams where code = c);
   end loop;
@@ -176,7 +190,7 @@ begin
 end $$;
 
 create or replace function public.is_teacher()
-returns boolean language sql stable as $$
+returns boolean language sql stable set search_path = public, pg_temp as $$
   select auth.uid() is not null
      and coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) = false;
 $$;
@@ -190,7 +204,7 @@ $$;
 --                 "options": ["a","b"], "correct_index": 0, "points": 1 }, ...]
 create or replace function public.insert_questions(p_exam uuid, p_questions jsonb)
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   q jsonb;
   i int := 0;
@@ -203,6 +217,19 @@ begin
   end if;
   for q in select * from jsonb_array_elements(p_questions) loop
     i := i + 1;
+    if jsonb_typeof(q) <> 'object' then
+      raise exception 'PREGUNTA_INVALIDA';
+    end if;
+    -- Opciones: solo textos de hasta 500 caracteres.
+    if q ->> 'kind' = 'multiple' and (
+         jsonb_typeof(q -> 'options') <> 'array'
+         or exists (select 1 from jsonb_array_elements(q -> 'options') o
+                    where jsonb_typeof(o) <> 'string' or length(o #>> '{}') > 500)) then
+      raise exception 'PREGUNTA_INVALIDA';
+    end if;
+    if coalesce((q ->> 'points')::numeric, 1) > 1000 then
+      raise exception 'PREGUNTA_INVALIDA';
+    end if;
     insert into questions (exam_id, position, kind, prompt, options, correct_index, points)
     values (
       p_exam,
@@ -224,12 +251,15 @@ create or replace function public.create_exam(
   p_shuffle boolean,
   p_questions jsonb
 ) returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_exam exams;
 begin
   if not is_teacher() then
     raise exception 'NO_AUTORIZADO';
+  end if;
+  if (select count(*) from exams where teacher_id = auth.uid()) >= 500 then
+    raise exception 'DEMASIADOS_EXAMENES';
   end if;
 
   insert into exams (teacher_id, title, code, duration_minutes, min_seconds, shuffle_questions)
@@ -251,7 +281,7 @@ create or replace function public.update_exam(
   p_shuffle boolean,
   p_questions jsonb
 ) returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not is_exam_owner(p_exam) then
     raise exception 'NO_AUTORIZADO';
@@ -276,13 +306,16 @@ end $$;
 -- Copia un examen (con otro código) para usarlo con otro grupo.
 create or replace function public.duplicate_exam(p_exam uuid)
 returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_src exams;
   v_new exams;
 begin
   if not is_exam_owner(p_exam) then
     raise exception 'NO_AUTORIZADO';
+  end if;
+  if (select count(*) from exams where teacher_id = auth.uid()) >= 500 then
+    raise exception 'DEMASIADOS_EXAMENES';
   end if;
   select * into v_src from exams where id = p_exam;
 
@@ -301,7 +334,7 @@ end $$;
 -- El maestro borra su cuenta y TODOS sus exámenes (lo exigen Google y Apple).
 create or replace function public.delete_my_account()
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not is_teacher() then
     raise exception 'NO_AUTORIZADO';
@@ -313,7 +346,7 @@ end $$;
 -- Calificar a mano una respuesta abierta (correcta / incorrecta).
 create or replace function public.grade_open_answer(p_attempt uuid, p_question uuid, p_correct boolean)
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   if not is_attempt_owner_teacher(p_attempt) then
     raise exception 'NO_AUTORIZADO';
@@ -328,7 +361,7 @@ end $$;
 
 create or replace function public.recompute_score(p_attempt uuid)
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   update attempts t set
     score = s.score,
@@ -352,13 +385,14 @@ end $$;
 -- Devuelve las preguntas SIN la respuesta correcta.
 create or replace function public.join_exam(p_code text, p_name text)
 returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_uid uuid := auth.uid();
   v_name text := btrim(coalesce(p_name, ''));
   v_exam exams;
   v_attempt attempts;
   v_resumed boolean := false;
+  v_flag text;
 begin
   if v_uid is null then
     raise exception 'NO_AUTORIZADO';
@@ -367,9 +401,18 @@ begin
     raise exception 'NOMBRE_INVALIDO';
   end if;
 
+  -- Máximo 10 códigos incorrectos cada 15 minutos por usuario.
+  if (select count(*) from join_failures
+       where user_id = v_uid and created_at > now() - interval '15 minutes') >= 10 then
+    raise exception 'DEMASIADOS_INTENTOS';
+  end if;
+
   select * into v_exam from exams where code = upper(btrim(coalesce(p_code, '')));
   if not found then
-    raise exception 'CODIGO_NO_EXISTE';
+    -- No se lanza error para que el registro del fallo SÍ se guarde.
+    insert into join_failures (user_id) values (v_uid);
+    delete from join_failures where created_at < now() - interval '1 day';
+    return jsonb_build_object('error', 'CODIGO_NO_EXISTE');
   end if;
 
   select * into v_attempt from attempts where exam_id = v_exam.id and student_id = v_uid;
@@ -389,6 +432,21 @@ begin
     insert into attempts (exam_id, student_id, student_name)
     values (v_exam.id, v_uid, v_name)
     returning * into v_attempt;
+
+    -- ¿Ya había entrado alguien con el mismo nombre? Puede ser un alumno que
+    -- borró la app (o cambió de celular) para empezar de nuevo con más tiempo.
+    if exists (select 1 from attempts
+                where exam_id = v_exam.id and id <> v_attempt.id
+                  and norm_text(student_name) = norm_text(v_name)) then
+      v_flag := 'Entró más de una vez con el mismo nombre (posible reinicio del examen)';
+      update attempts
+         set flags = array_append(flags, v_flag),
+             suspicion_count = suspicion_count + 1
+       where exam_id = v_exam.id
+         and norm_text(student_name) = norm_text(v_name)
+         and not (v_flag = any (flags));
+      select * into v_attempt from attempts where id = v_attempt.id;
+    end if;
   end if;
 
   return jsonb_build_object(
@@ -422,7 +480,7 @@ end $$;
 -- Guarda (o actualiza) una respuesta mientras el alumno contesta.
 create or replace function public.save_answer(p_attempt uuid, p_question uuid, p_choice int, p_text text)
 returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_attempt attempts;
   v_exam exams;
@@ -439,7 +497,11 @@ begin
   if now() > v_attempt.started_at + make_interval(mins => v_exam.duration_minutes) + interval '2 minutes' then
     raise exception 'TIEMPO_AGOTADO';
   end if;
-  if not exists (select 1 from questions where id = p_question and exam_id = v_attempt.exam_id) then
+  if not exists (
+    select 1 from questions
+     where id = p_question and exam_id = v_attempt.exam_id
+       and (p_choice is null
+            or (kind = 'multiple' and p_choice between 0 and jsonb_array_length(options) - 1))) then
     raise exception 'PREGUNTA_INVALIDA';
   end if;
 
@@ -454,7 +516,7 @@ end $$;
 -- Registra un evento de vigilancia. Devuelve el total de sospechas.
 create or replace function public.log_event(p_attempt uuid, p_kind text, p_detail text default null)
 returns int
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_count int;
 begin
@@ -473,14 +535,18 @@ begin
     return null; -- ya entregó o no es suyo: se ignora
   end if;
 
-  insert into events (attempt_id, kind, detail) values (p_attempt, p_kind, left(p_detail, 500));
+  -- Máximo 300 eventos guardados por alumno (evita llenar la base de datos);
+  -- el contador de sospechas sigue subiendo igual.
+  if (select count(*) from events where attempt_id = p_attempt) < 300 then
+    insert into events (attempt_id, kind, detail) values (p_attempt, p_kind, left(p_detail, 500));
+  end if;
   return v_count;
 end $$;
 
 -- Entrega el examen y lo califica en el servidor.
 create or replace function public.submit_attempt(p_attempt uuid)
 returns jsonb
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 declare
   v_attempt attempts;
   v_exam exams;
@@ -573,6 +639,14 @@ revoke execute on function public.insert_questions(uuid, jsonb)                f
 revoke execute on function public.update_exam(uuid, text, int, int, boolean, jsonb) from public, anon;
 revoke execute on function public.duplicate_exam(uuid)                         from public, anon;
 revoke execute on function public.delete_my_account()                          from public, anon;
+revoke execute on function public.is_exam_owner(uuid)                          from public, anon;
+revoke execute on function public.is_attempt_owner_teacher(uuid)               from public, anon;
+revoke execute on function public.is_teacher()                                 from public, anon;
+revoke execute on function public.norm_text(text)                              from public, anon;
+grant execute on function public.is_exam_owner(uuid)                           to authenticated;
+grant execute on function public.is_attempt_owner_teacher(uuid)                to authenticated;
+grant execute on function public.is_teacher()                                  to authenticated;
+grant execute on function public.norm_text(text)                               to authenticated;
 
 grant execute on function public.create_exam(text, int, int, boolean, jsonb) to authenticated;
 grant execute on function public.grade_open_answer(uuid, uuid, boolean)       to authenticated;
