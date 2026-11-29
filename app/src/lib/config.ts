@@ -17,6 +17,6 @@ export const SUPABASE_ANON_KEY =
   process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vWwUW3Qlws_z5jDOGC1PXw_di0NLmk8';
 
 export const isConfigured =
-  /^https?:\/\//.test(SUPABASE_URL) && !SUPABASE_ANON_KEY.startsWith('PEGA_AQUI');
+  /^https?:\/\//.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
 
 export const APP_NAME = 'Examen Anti Trampas';
