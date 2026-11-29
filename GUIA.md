@@ -168,6 +168,25 @@ npx.cmd expo start
 - Pide **fijar la app** al empezar el examen: si el alumno acepta, no puede salir sin que quede registrado.
 - Borra el portapapeles al empezar y cada vez que el alumno vuelve a la app.
 
+## Paso 5c — Panel del maestro en la computadora (GitHub Pages)
+
+La app también funciona en el navegador. Así el maestro puede ver el examen en
+vivo en la computadora o proyectarlo en el salón.
+
+**Activarlo (una sola vez):**
+1. En GitHub abre tu repositorio → **Settings** → **Pages** (menú izquierdo).
+2. En *Build and deployment* → *Source* elige **Deploy from a branch**.
+3. En *Branch* elige **gh-pages** y carpeta **/ (root)** → **Save**.
+4. Espera 1–2 minutos. La página queda en:
+   **https://joshepadiel.github.io/examen-para-trampas/**
+
+La política de privacidad queda en:
+**https://joshepadiel.github.io/examen-para-trampas/privacidad.html**
+
+> Los alumnos también pueden hacer el examen desde el navegador, pero ahí la
+> vigilancia es más limitada (solo detecta si cambian de pestaña y si pegan texto).
+> Para exámenes importantes, que usen la app.
+
 ## Paso 6 — Publicar en Play Store y App Store (cuando esté lista)
 
 La app se compila **en la nube con EAS** (de Expo), así que **no necesitas una Mac** para iPhone.
@@ -192,6 +211,34 @@ npx eas-cli@latest submit
 
 ---
 
+### Respuestas para el formulario "Seguridad de los datos" de Google Play
+
+| Pregunta | Respuesta |
+|---|---|
+| ¿La app recopila o comparte datos del usuario? | **Sí, recopila.** No comparte con terceros. |
+| ¿Los datos se cifran en tránsito? | **Sí** (HTTPS). |
+| ¿Los usuarios pueden pedir que se borren sus datos? | **Sí**: botón "Eliminar mi cuenta" y la sección 6 de la política. |
+| Información personal → **Nombre** | Recopilado · Funcionalidad de la app · Obligatorio |
+| Información personal → **Dirección de correo** | Recopilado (solo maestros) · Administración de cuentas · Obligatorio |
+| Actividad en la app → **Interacciones con la app** | Recopilado (eventos del examen) · Funcionalidad de la app · Obligatorio |
+| Actividad en la app → **Otro contenido generado por el usuario** | Recopilado (respuestas del examen) · Funcionalidad de la app · Obligatorio |
+| Identificadores → **ID de usuario** | Recopilado (identificador anónimo) · Funcionalidad de la app |
+| Ubicación, fotos, contactos, audio, finanzas, salud | **No** |
+
+URL de la política de privacidad: `https://joshepadiel.github.io/examen-para-trampas/privacidad.html`
+URL para borrar la cuenta: `https://joshepadiel.github.io/examen-para-trampas/privacidad.html#eliminar-cuenta`
+
+---
+
+## Cuando haya cambios en la base de datos
+
+Si una versión nueva trae cambios en `supabase/schema.sql`, vuelve a pegarlo
+**completo** en el *SQL Editor* de Supabase y presiona **Run**. Es seguro: no
+borra exámenes ni respuestas. Si aparece el aviso de "operaciones destructivas",
+confirma con **Run this query**.
+
+---
+
 ## Estructura del proyecto
 
 ```
@@ -203,16 +250,25 @@ app/                     La app (Expo + React Native) para Android, iPhone y web
     alumno/              Entrar con código, examen vigilado, resultado
     maestro/             Iniciar sesión, mis exámenes, crear examen, panel en vivo, detalle de alumno
   src/lib/use-proctoring.ts   La vigilancia (salir de la app, capturas, pantalla dividida…)
+  src/lib/export-excel.ts     Descarga de calificaciones en Excel
+  modules/exam-guard/         Vigilancia nativa de Android (ventanas flotantes, fijar app…)
+  public/privacidad.html      Política de privacidad (se publica en GitHub Pages)
 ```
+
+La rama `gh-pages` contiene la versión web ya compilada (la genera Claude; no se edita a mano).
 
 Los archivos viejos (`app.py`, `examen.html`, `monitor.html`…) son la versión
 web de 2022 y se dejaron como referencia.
 
+## Funciones para el maestro
+
+- **Editar** un examen mientras ningún alumno haya entrado.
+- **Duplicar** un examen (con otro código) para usarlo con otro grupo o corregirlo.
+- **Descargar Excel** con tres hojas: *Calificaciones* (incluye calificación de 0 a 10), *Respuestas* de cada alumno y *Eventos* sospechosos.
+- **Eliminar mi cuenta** (borra la cuenta y todos sus exámenes).
+
 ## Lo que sigue (ideas para las próximas versiones)
 
-- **Fijar la app en Android** (modo kiosco: el alumno no puede salir hasta terminar). Necesita una "compilación de desarrollo" en lugar de Expo Go.
-- Ícono, nombre definitivo y pantalla de inicio de la app.
-- Política de privacidad y textos para las tiendas.
-- Exportar calificaciones a Excel.
-- Banco de preguntas y duplicar exámenes.
+- Banco de preguntas para reusarlas entre exámenes.
 - Avisos al maestro en el celular cuando alguien hace trampa.
+- Modo de evaluación de iPhone (necesita un permiso especial de Apple).

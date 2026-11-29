@@ -185,9 +185,38 @@ $$;
 --  Funciones del MAESTRO
 -- ---------------------------------------------------------------------
 
--- Crea un examen con sus preguntas en una sola operación.
+-- Valida y guarda la lista de preguntas de un examen (uso interno).
 -- p_questions: [{ "kind": "multiple"|"open", "prompt": "...",
 --                 "options": ["a","b"], "correct_index": 0, "points": 1 }, ...]
+create or replace function public.insert_questions(p_exam uuid, p_questions jsonb)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare
+  q jsonb;
+  i int := 0;
+begin
+  if jsonb_typeof(p_questions) <> 'array' or jsonb_array_length(p_questions) = 0 then
+    raise exception 'SIN_PREGUNTAS';
+  end if;
+  if jsonb_array_length(p_questions) > 200 then
+    raise exception 'DEMASIADAS_PREGUNTAS';
+  end if;
+  for q in select * from jsonb_array_elements(p_questions) loop
+    i := i + 1;
+    insert into questions (exam_id, position, kind, prompt, options, correct_index, points)
+    values (
+      p_exam,
+      i,
+      q ->> 'kind',
+      btrim(q ->> 'prompt'),
+      case when q ->> 'kind' = 'multiple' then coalesce(q -> 'options', '[]'::jsonb) else '[]'::jsonb end,
+      case when q ->> 'kind' = 'multiple' then (q ->> 'correct_index')::int else null end,
+      coalesce((q ->> 'points')::numeric, 1)
+    );
+  end loop;
+end $$;
+
+-- Crea un examen con sus preguntas en una sola operación.
 create or replace function public.create_exam(
   p_title text,
   p_duration_minutes int,
@@ -198,38 +227,87 @@ create or replace function public.create_exam(
 language plpgsql security definer set search_path = public as $$
 declare
   v_exam exams;
-  q jsonb;
-  i int := 0;
 begin
   if not is_teacher() then
     raise exception 'NO_AUTORIZADO';
-  end if;
-  if jsonb_typeof(p_questions) <> 'array' or jsonb_array_length(p_questions) = 0 then
-    raise exception 'SIN_PREGUNTAS';
-  end if;
-  if jsonb_array_length(p_questions) > 200 then
-    raise exception 'DEMASIADAS_PREGUNTAS';
   end if;
 
   insert into exams (teacher_id, title, code, duration_minutes, min_seconds, shuffle_questions)
   values (auth.uid(), btrim(p_title), gen_exam_code(), p_duration_minutes, greatest(p_min_seconds, 0), coalesce(p_shuffle, true))
   returning * into v_exam;
 
-  for q in select * from jsonb_array_elements(p_questions) loop
-    i := i + 1;
-    insert into questions (exam_id, position, kind, prompt, options, correct_index, points)
-    values (
-      v_exam.id,
-      i,
-      q ->> 'kind',
-      btrim(q ->> 'prompt'),
-      case when q ->> 'kind' = 'multiple' then coalesce(q -> 'options', '[]'::jsonb) else '[]'::jsonb end,
-      case when q ->> 'kind' = 'multiple' then (q ->> 'correct_index')::int else null end,
-      coalesce((q ->> 'points')::numeric, 1)
-    );
-  end loop;
+  perform insert_questions(v_exam.id, p_questions);
 
   return jsonb_build_object('id', v_exam.id, 'code', v_exam.code);
+end $$;
+
+-- Edita un examen (datos y preguntas). Solo si NINGÚN alumno ha entrado,
+-- para no cambiarle las preguntas a quien ya está contestando.
+create or replace function public.update_exam(
+  p_exam uuid,
+  p_title text,
+  p_duration_minutes int,
+  p_min_seconds int,
+  p_shuffle boolean,
+  p_questions jsonb
+) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_exam_owner(p_exam) then
+    raise exception 'NO_AUTORIZADO';
+  end if;
+  if exists (select 1 from attempts where exam_id = p_exam) then
+    raise exception 'EXAMEN_CON_ALUMNOS';
+  end if;
+
+  update exams
+     set title = btrim(p_title),
+         duration_minutes = p_duration_minutes,
+         min_seconds = greatest(p_min_seconds, 0),
+         shuffle_questions = coalesce(p_shuffle, true)
+   where id = p_exam;
+
+  delete from questions where exam_id = p_exam;
+  perform insert_questions(p_exam, p_questions);
+
+  return jsonb_build_object('id', p_exam);
+end $$;
+
+-- Copia un examen (con otro código) para usarlo con otro grupo.
+create or replace function public.duplicate_exam(p_exam uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  v_src exams;
+  v_new exams;
+begin
+  if not is_exam_owner(p_exam) then
+    raise exception 'NO_AUTORIZADO';
+  end if;
+  select * into v_src from exams where id = p_exam;
+
+  insert into exams (teacher_id, title, code, duration_minutes, min_seconds, shuffle_questions)
+  values (v_src.teacher_id, left(v_src.title || ' (copia)', 200), gen_exam_code(),
+          v_src.duration_minutes, v_src.min_seconds, v_src.shuffle_questions)
+  returning * into v_new;
+
+  insert into questions (exam_id, position, kind, prompt, options, correct_index, points)
+  select v_new.id, position, kind, prompt, options, correct_index, points
+    from questions where exam_id = p_exam;
+
+  return jsonb_build_object('id', v_new.id, 'code', v_new.code);
+end $$;
+
+-- El maestro borra su cuenta y TODOS sus exámenes (lo exigen Google y Apple).
+create or replace function public.delete_my_account()
+returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not is_teacher() then
+    raise exception 'NO_AUTORIZADO';
+  end if;
+  delete from exams where teacher_id = auth.uid();
+  delete from auth.users where id = auth.uid();
 end $$;
 
 -- Calificar a mano una respuesta abierta (correcta / incorrecta).
@@ -491,6 +569,10 @@ revoke execute on function public.save_answer(uuid, uuid, int, text)           f
 revoke execute on function public.log_event(uuid, text, text)                  from public, anon;
 revoke execute on function public.submit_attempt(uuid)                         from public, anon;
 revoke execute on function public.gen_exam_code()                              from public, anon, authenticated;
+revoke execute on function public.insert_questions(uuid, jsonb)                from public, anon, authenticated;
+revoke execute on function public.update_exam(uuid, text, int, int, boolean, jsonb) from public, anon;
+revoke execute on function public.duplicate_exam(uuid)                         from public, anon;
+revoke execute on function public.delete_my_account()                          from public, anon;
 
 grant execute on function public.create_exam(text, int, int, boolean, jsonb) to authenticated;
 grant execute on function public.grade_open_answer(uuid, uuid, boolean)       to authenticated;
@@ -498,6 +580,9 @@ grant execute on function public.join_exam(text, text)                        to
 grant execute on function public.save_answer(uuid, uuid, int, text)           to authenticated;
 grant execute on function public.log_event(uuid, text, text)                  to authenticated;
 grant execute on function public.submit_attempt(uuid)                         to authenticated;
+grant execute on function public.update_exam(uuid, text, int, int, boolean, jsonb) to authenticated;
+grant execute on function public.duplicate_exam(uuid)                         to authenticated;
+grant execute on function public.delete_my_account()                           to authenticated;
 
 -- ---------------------------------------------------------------------
 --  Tiempo real: el panel del maestro se actualiza solo.

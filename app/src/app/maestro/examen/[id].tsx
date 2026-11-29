@@ -17,6 +17,7 @@ import {
   suspicionTone,
 } from '@/components/ui';
 import { confirmAsync } from '@/lib/confirm';
+import { exportExamToExcel } from '@/lib/export-excel';
 import { friendlyError } from '@/lib/errors';
 import { supabase } from '@/lib/supabase';
 import type { Attempt, Exam } from '@/lib/types';
@@ -72,6 +73,29 @@ export default function TeacherExam() {
     if (e) {
       setError(friendlyError(e));
       setExam({ ...exam });
+    }
+  }
+
+  const [busy, setBusy] = useState<string | null>(null);
+
+  async function duplicateExam() {
+    if (!exam) return;
+    setBusy('duplicar');
+    const { data, error: e } = await supabase.rpc('duplicate_exam', { p_exam: exam.id });
+    setBusy(null);
+    if (e) setError(friendlyError(e));
+    else router.push(`/maestro/examen/${(data as { id: string }).id}`);
+  }
+
+  async function downloadExcel() {
+    if (!exam) return;
+    setBusy('excel');
+    try {
+      await exportExamToExcel(exam);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -137,6 +161,37 @@ export default function TeacherExam() {
         <Stat label="Entregaron" value={submitted} />
         <Stat label="Sospechosos" value={suspicious} danger={suspicious > 0} />
       </Row>
+
+      <Row style={{ flexWrap: 'wrap' }}>
+        {attempts.length === 0 ? (
+          <Button
+            title="✏️ Editar"
+            variant="secondary"
+            small
+            style={{ flexGrow: 1 }}
+            onPress={() => router.push(`/maestro/editar/${exam.id}`)}
+          />
+        ) : null}
+        <Button
+          title="⧉ Duplicar"
+          variant="secondary"
+          small
+          style={{ flexGrow: 1 }}
+          loading={busy === 'duplicar'}
+          onPress={duplicateExam}
+        />
+        <Button
+          title="📊 Descargar Excel"
+          variant="secondary"
+          small
+          style={{ flexGrow: 1 }}
+          loading={busy === 'excel'}
+          onPress={downloadExcel}
+        />
+      </Row>
+      {attempts.length > 0 ? (
+        <Muted>Como ya entraron alumnos, este examen no se puede editar. Duplícalo para hacer cambios.</Muted>
+      ) : null}
 
       <Row style={{ justifyContent: 'space-between' }}>
         <Subtitle>Alumnos</Subtitle>

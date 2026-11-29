@@ -20,3 +20,7 @@ export const isConfigured =
   /^https?:\/\//.test(SUPABASE_URL) && SUPABASE_ANON_KEY.length > 20;
 
 export const APP_NAME = 'Examen Anti Trampas';
+
+/** Página web pública (GitHub Pages) y su política de privacidad. */
+export const WEB_URL = 'https://joshepadiel.github.io/examen-para-trampas';
+export const PRIVACY_URL = `${WEB_URL}/privacidad.html`;

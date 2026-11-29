@@ -25,6 +25,7 @@ export default function RootLayout() {
           <Stack.Screen name="alumno/listo" options={{ headerShown: false, gestureEnabled: false }} />
           <Stack.Screen name="maestro/index" options={{ title: 'Maestro' }} />
           <Stack.Screen name="maestro/nuevo" options={{ title: 'Nuevo examen' }} />
+          <Stack.Screen name="maestro/editar/[id]" options={{ title: 'Editar examen' }} />
           <Stack.Screen name="maestro/examen/[id]" options={{ title: 'Examen' }} />
           <Stack.Screen name="maestro/intento/[id]" options={{ title: 'Alumno' }} />
         </Stack>

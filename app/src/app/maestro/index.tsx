@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { Linking, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import {
   Badge,
@@ -17,6 +17,8 @@ import {
   Segmented,
   Subtitle,
 } from '@/components/ui';
+import { PRIVACY_URL } from '@/lib/config';
+import { confirmAsync } from '@/lib/confirm';
 import { friendlyError } from '@/lib/errors';
 import { isTeacherSession, supabase, useSession } from '@/lib/supabase';
 import type { Exam } from '@/lib/types';
@@ -105,6 +107,13 @@ function TeacherAuth() {
         disabled={!email.includes('@') || password.length < 6}
       />
       <Muted style={{ textAlign: 'center' }}>Los alumnos no necesitan cuenta: entran solo con el código.</Muted>
+      <Muted style={{ textAlign: 'center' }}>
+        Al crear tu cuenta aceptas la{' '}
+        <Text style={{ color: colors.primary, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(PRIVACY_URL)}>
+          política de privacidad
+        </Text>
+        .
+      </Muted>
     </Screen>
   );
 }
@@ -118,6 +127,24 @@ function ExamList({ email }: { email: string }) {
   const [exams, setExams] = useState<ExamRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  async function deleteAccount() {
+    const ok = await confirmAsync(
+      'Eliminar mi cuenta',
+      'Se borrarán tu cuenta, todos tus exámenes y las respuestas de tus alumnos. No se puede deshacer.',
+      'Eliminar todo',
+    );
+    if (!ok) return;
+    setDeleting(true);
+    const { error: e } = await supabase.rpc('delete_my_account');
+    setDeleting(false);
+    if (e) {
+      setError(friendlyError(e));
+      return;
+    }
+    await supabase.auth.signOut();
+  }
 
   const load = useCallback(async () => {
     const { data, error: e } = await supabase
@@ -182,6 +209,11 @@ function ExamList({ email }: { email: string }) {
           </Pressable>
         ))
       )}
+
+      <View style={{ marginTop: 32, gap: 8 }}>
+        <Button title="Política de privacidad" variant="ghost" small onPress={() => Linking.openURL(PRIVACY_URL)} />
+        <Button title="Eliminar mi cuenta" variant="danger" small loading={deleting} onPress={deleteAccount} />
+      </View>
     </Screen>
   );
 }
