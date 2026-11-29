@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Política de privacidad – Examen Anti Trampas</title>
+  <link rel="icon" href="favicon.ico" />
+  <style>
+    :root { --text: #121826; --muted: #5B6475; --primary: #2155D6; --bg: #F4F6FB; --card: #FFFFFF; --border: #DDE2EC; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; }
+    h1 { font-size: 28px; line-height: 1.25; margin: 0 0 4px; }
+    h2 { font-size: 20px; margin: 32px 0 8px; }
+    p, li { margin: 6px 0; }
+    .muted { color: var(--muted); font-size: 15px; }
+    a { color: var(--primary); }
+    table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 16px; }
+    th, td { text-align: left; vertical-align: top; padding: 8px; border-bottom: 1px solid var(--border); }
+    th { width: 34%; }
+    .contacto { background: #E6EDFC; border-radius: 12px; padding: 12px 16px; }
+  </style>
+</head>
+<body>
+<main>
+<div class="card">
+  <h1>Política de privacidad</h1>
+  <p class="muted">Examen Anti Trampas · Última actualización: 29 de noviembre de 2026</p>
+
+  <p>Examen Anti Trampas es una app para que los maestros apliquen exámenes en el celular
+  y puedan ver si un alumno hace algo sospechoso mientras contesta. Aquí explicamos qué datos
+  se guardan, para qué y cómo borrarlos.</p>
+
+  <h2>1. Datos que se guardan</h2>
+  <table>
+    <tr><th>Maestros</th><td>Correo electrónico y contraseña (la contraseña se guarda cifrada y nadie la puede ver). Los exámenes que crean: preguntas, respuestas correctas y configuración.</td></tr>
+    <tr><th>Alumnos</th><td>El nombre que escriben al entrar, un identificador anónimo generado al azar (no piden correo ni crean cuenta), sus respuestas, la hora en que empezaron y entregaron, y su calificación.</td></tr>
+    <tr><th>Eventos durante el examen</th><td>Solo mientras el examen está abierto: si el alumno sale de la app, abre algo encima (notificaciones o ventanas flotantes), toma una captura de pantalla, usa pantalla dividida, pega texto (se guarda un fragmento del texto pegado), cierra la app y vuelve a entrar, o se queda sin internet. Cada evento se guarda con su hora.</td></tr>
+  </table>
+
+  <h2>2. Lo que NO hacemos</h2>
+  <ul>
+    <li>No usamos la cámara, el micrófono, la ubicación, los contactos ni las fotos.</li>
+    <li>No grabamos la pantalla. En Android, la app <strong>bloquea</strong> las capturas de pantalla durante el examen.</li>
+    <li>No leemos el portapapeles. En Android solo lo <strong>vaciamos</strong> durante el examen para evitar que se pegue texto copiado de otra app.</li>
+    <li>No mostramos anuncios, no usamos rastreadores publicitarios y <strong>no vendemos ni compartimos</strong> datos con terceros para publicidad.</li>
+    <li>No vigilamos nada fuera del examen: la vigilancia empieza cuando el alumno entra con el código y termina cuando entrega.</li>
+  </ul>
+
+  <h2>3. Para qué se usan</h2>
+  <ul>
+    <li>Calificar el examen y mostrarle el resultado al alumno y al maestro.</li>
+    <li>Mostrarle al maestro, en tiempo real, quién está haciendo el examen y qué eventos sospechosos ocurrieron.</li>
+    <li>Permitir que el maestro descargue las calificaciones en Excel.</li>
+  </ul>
+
+  <h2>4. Quién puede ver los datos</h2>
+  <p>Solo el maestro que creó el examen puede ver los nombres, respuestas, calificaciones y eventos de sus alumnos.
+  Un maestro no puede ver los exámenes de otro maestro, y un alumno no puede ver las respuestas de otros alumnos
+  ni las respuestas correctas.</p>
+  <p>Los datos se guardan en los servidores de <strong>Supabase</strong> (proveedor de base de datos en la nube),
+  que actúa como encargado del tratamiento. Toda la comunicación entre la app y el servidor va cifrada (HTTPS).</p>
+
+  <h2>5. Cuánto tiempo se guardan</h2>
+  <p>Mientras el maestro conserve el examen. Cuando el maestro borra un examen, se borran también todas las
+  respuestas y eventos de sus alumnos. Cuando el maestro borra su cuenta, se borran todos sus exámenes.</p>
+
+  <h2 id="eliminar-cuenta">6. Cómo borrar tus datos</h2>
+  <ul>
+    <li><strong>Maestros:</strong> en la app entra a "Soy maestro" y toca <em>"Eliminar mi cuenta"</em>. Se borran de inmediato tu cuenta, todos tus exámenes y las respuestas de tus alumnos. También puedes pedirlo por correo (ver abajo).</li>
+    <li><strong>Un examen o un alumno:</strong> el maestro puede borrar un examen completo o el intento de un alumno desde el panel.</li>
+    <li><strong>Alumnos:</strong> pídele a tu maestro que borre tu intento, o escríbenos por correo con el nombre que usaste y el código del examen.</li>
+  </ul>
+
+  <h2>7. Menores de edad</h2>
+  <p>La app está pensada para que la usen escuelas y maestros con sus alumnos. Si el alumno es menor de edad,
+  la escuela o el maestro son responsables de contar con la autorización correspondiente de sus padres o tutores.
+  A los alumnos solo se les pide su nombre; no se les pide correo, teléfono ni ningún otro dato.</p>
+
+  <h2>8. Cambios a esta política</h2>
+  <p>Si cambiamos esta política, actualizaremos la fecha de arriba y, si el cambio es importante, lo avisaremos en la app.</p>
+
+  <h2>9. Contacto</h2>
+  <p class="contacto">Para dudas o para pedir que borremos datos, escribe a:
+  <strong><a id="correo" href="mailto:CORREO_DE_CONTACTO">CORREO_DE_CONTACTO</a></strong></p>
+</div>
+</main>
+</body>
+</html>
