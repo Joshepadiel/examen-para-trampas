@@ -33,6 +33,8 @@ export function friendlyError(error: unknown): string {
     return 'Ese correo no es válido.';
   if (lower.includes('anonymous sign-ins are disabled'))
     return 'Falta activar "Anonymous sign-ins" en Supabase (Authentication → Sign In / Providers).';
+  if (lower.includes('permission denied'))
+    return 'La base de datos no tiene los permisos listos. Vuelve a correr supabase/schema.sql en el SQL Editor de Supabase.';
   if (lower.includes('rate limit')) return 'Demasiados intentos. Espera un momento.';
   if (
     lower.includes('network request failed') ||

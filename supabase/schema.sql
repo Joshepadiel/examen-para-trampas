@@ -143,6 +143,13 @@ revoke all on public.exams, public.questions, public.attempts, public.answers, p
 revoke update on public.exams from authenticated;
 grant update (title, is_open, duration_minutes, min_seconds, shuffle_questions) on public.exams to authenticated;
 
+-- Los proyectos nuevos de Supabase ya no dan permisos automáticos a las
+-- tablas creadas con SQL: se dan aquí. Las políticas RLS de arriba siguen
+-- decidiendo QUÉ filas ve cada quien.
+grant usage on schema public to anon, authenticated;
+grant select on public.exams, public.questions, public.attempts, public.answers, public.events to authenticated;
+grant delete on public.exams, public.attempts to authenticated;
+
 -- ---------------------------------------------------------------------
 --  Utilidades
 -- ---------------------------------------------------------------------
