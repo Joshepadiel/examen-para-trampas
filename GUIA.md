@@ -114,6 +114,60 @@ npx expo start --tunnel
 
 Prueba con dos celulares: uno como maestro y otro como alumno.
 
+> **Importante:** Expo Go es una app genérica de pruebas. En Expo Go **no funcionan**
+> la detección de notificaciones, ventanas flotantes y pantalla dividida, ni fijar la
+> app o borrar el portapapeles. Para eso necesitas instalar **tu propia app** (Paso 5b).
+
+## Paso 5b — Instalar tu propia app en Android (vigilancia completa)
+
+Se compila gratis en la nube de Expo (EAS) y te da un archivo `.apk` para instalar.
+Solo hay que repetirlo cuando cambie el código nativo; los cambios normales se
+siguen viendo al momento con `npx.cmd expo start`.
+
+1. Crea una cuenta gratis en **expo.dev**.
+2. En PowerShell, dentro de la carpeta `app`, primero baja los últimos cambios:
+
+```bash
+git pull
+```
+
+```bash
+npm.cmd install
+```
+
+3. Inicia sesión en Expo (pide tu correo y contraseña de expo.dev):
+
+```bash
+npx.cmd eas-cli@latest login
+```
+
+4. Manda a compilar la app de Android:
+
+```bash
+npx.cmd eas-cli@latest build -p android --profile development
+```
+
+   - Si pregunta *"Would you like to automatically create an EAS project?"* → **Y**.
+   - Si pregunta por el *Android keystore* → **Y** (Expo lo genera y lo guarda por ti).
+   - Tarda entre 10 y 30 minutos. Al final muestra un **enlace y un código QR**.
+5. Abre ese enlace **en el celular**, descarga el `.apk` e instálalo. Si Android
+   pregunta, permite "instalar apps de origen desconocido" para tu navegador.
+6. En la computadora arranca el servidor como siempre:
+
+```bash
+npx.cmd expo start
+```
+
+7. Abre la app **Examen Anti Trampas** que instalaste (ya no Expo Go) y escanea el QR,
+   o elige el servidor que aparece en la lista.
+
+**Qué hace de más esta versión en Android:**
+- Oculta las ventanas flotantes de otras apps (burbujas, asistentes de IA) en Android 12 o más nuevo.
+- Detecta cuando el alumno baja las notificaciones o algo se pone encima del examen.
+- Detecta la pantalla dividida.
+- Pide **fijar la app** al empezar el examen: si el alumno acepta, no puede salir sin que quede registrado.
+- Borra el portapapeles al empezar y cada vez que el alumno vuelve a la app.
+
 ## Paso 6 — Publicar en Play Store y App Store (cuando esté lista)
 
 La app se compila **en la nube con EAS** (de Expo), así que **no necesitas una Mac** para iPhone.

@@ -69,6 +69,7 @@ export default function StudentJoin() {
           <Body>• usas pantalla dividida o ventanas flotantes,</Body>
           <Body>• pegas texto copiado,</Body>
           <Body>• cierras la app y vuelves a entrar.</Body>
+          <Body>En Android se ocultan las ventanas flotantes, se borra el portapapeles y la app te pedirá “fijar” la pantalla: acepta para empezar.</Body>
           <Body>No se graba tu cámara, tu micrófono ni tu pantalla.</Body>
         </View>
       </InfoBox>

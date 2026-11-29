@@ -41,3 +41,7 @@ example
 # generated native folders
 /ios
 /android
+
+# Carpetas nativas generadas (Continuous Native Generation)
+/android
+/ios

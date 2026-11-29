@@ -12,12 +12,11 @@ import { isInformational, type ProctorEventKind } from '@/lib/events';
 import { seededShuffle } from '@/lib/shuffle';
 import { supabase } from '@/lib/supabase';
 import type { JoinResult, StudentQuestion, SubmitResult } from '@/lib/types';
-import { useProctoring } from '@/lib/use-proctoring';
+import { insertedChunk, looksPasted, useProctoring } from '@/lib/use-proctoring';
 
 type AnswerState = { choice: number | null; text: string };
 type SaveStatus = 'saving' | 'saved' | 'pending';
 
-const PASTE_THRESHOLD = 25; // caracteres que aparecen "de golpe"
 
 const WARNINGS: Partial<Record<ProctorEventKind, string>> = {
   salio_app: 'Saliste del examen.',
@@ -176,8 +175,10 @@ function ExamRunner({ data }: { data: JoinResult }) {
 
   function changeText(qid: string, text: string) {
     const before = answersRef.current[qid]?.text ?? '';
-    if (text.length - before.length >= PASTE_THRESHOLD) {
-      recordEvent('pegado', `${text.length - before.length} caracteres de golpe (pegado o dictado por voz)`);
+    const chunk = insertedChunk(before, text);
+    if (looksPasted(chunk)) {
+      const preview = chunk.trim().slice(0, 60);
+      recordEvent('pegado', `"${preview}${chunk.trim().length > 60 ? '…' : ''}" (${chunk.trim().length} caracteres de golpe: pegado o dictado por voz)`);
     }
     setAnswers((prev) => ({ ...prev, [qid]: { ...prev[qid], text } }));
     answersRef.current = { ...answersRef.current, [qid]: { ...answersRef.current[qid], text } };
