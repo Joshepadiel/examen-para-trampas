@@ -11,10 +11,10 @@
 // =====================================================================
 
 export const SUPABASE_URL =
-  process.env.EXPO_PUBLIC_SUPABASE_URL || 'PEGA_AQUI_TU_PROJECT_URL';
+  process.env.EXPO_PUBLIC_SUPABASE_URL || 'https://opddyflratikixackkav.supabase.co';
 
 export const SUPABASE_ANON_KEY =
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'PEGA_AQUI_TU_ANON_KEY';
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || 'sb_publishable_vWwUW3Qlws_z5jDOGC1PXw_di0NLmk8';
 
 export const isConfigured =
   /^https?:\/\//.test(SUPABASE_URL) && !SUPABASE_ANON_KEY.startsWith('PEGA_AQUI');
